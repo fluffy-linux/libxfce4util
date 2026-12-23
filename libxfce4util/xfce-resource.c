@@ -88,21 +88,16 @@ _res_getenv (const gchar *variable,
 
 
 static void
-_res_split_and_append (const gchar *dir_list,
-                       XfceResourceType type)
+_res_append_dirs (const gchar *const *dirs,
+                  XfceResourceType type)
 {
-  gchar **dirs;
   gint n;
 
-  dirs = g_strsplit (dir_list, ":", -1);
   for (n = 0; dirs[n] != NULL; ++n)
     {
       if (g_path_is_absolute (dirs[n]))
-        _list[type] = g_slist_append (_list[type], dirs[n]);
-      else
-        g_free (dirs[n]);
+        _list[type] = g_slist_append (_list[type], g_strdup (dirs[n]));
     }
-  g_free (dirs);
 }
 
 
@@ -172,7 +167,6 @@ _res_remove_trailing_slashes (GSList *list)
 static void
 _res_init (void)
 {
-  const gchar *dirs;
   const gchar *dir;
   gchar *path;
   GSList *l;
@@ -218,16 +212,14 @@ _res_init (void)
   /*
    * Data dirs
    */
-  dirs = _res_getenv ("XDG_DATA_DIRS", DEFAULT_XDG_DATA_DIRS);
-  _res_split_and_append (dirs, XFCE_RESOURCE_DATA);
-  _res_split_and_append (DATADIR, XFCE_RESOURCE_DATA);
+  _res_append_dirs (g_get_system_data_dirs (), XFCE_RESOURCE_DATA);
+  _list[XFCE_RESOURCE_DATA] = g_slist_append (_list[XFCE_RESOURCE_DATA], g_strdup (DATADIR));
 
   /*
    * Config dirs
    */
-  dirs = _res_getenv ("XDG_CONFIG_DIRS", DEFAULT_XDG_CONFIG_DIRS);
-  _res_split_and_append (dirs, XFCE_RESOURCE_CONFIG);
-  _res_split_and_append (SYSCONFDIR "/xdg", XFCE_RESOURCE_CONFIG);
+  _res_append_dirs (g_get_system_config_dirs (), XFCE_RESOURCE_CONFIG);
+  _list[XFCE_RESOURCE_CONFIG] = g_slist_append (_list[XFCE_RESOURCE_CONFIG], g_strdup (SYSCONFDIR "/xdg"));
 
   /*
    * Icons dirs
@@ -248,11 +240,11 @@ _res_init (void)
     }
 
   /* XDG fallback */
-  _list[XFCE_RESOURCE_ICONS] = g_slist_append (_list[XFCE_RESOURCE_ICONS], "/usr/share/pixmaps");
-
-  /* fallback for system which that don't install everything in /usr */
-  _list[XFCE_RESOURCE_ICONS] = g_slist_append (_list[XFCE_RESOURCE_ICONS], "/usr/local/share/pixmaps");
-  _list[XFCE_RESOURCE_ICONS] = g_slist_append (_list[XFCE_RESOURCE_ICONS], DATADIR "/share/pixmaps");
+  for (l = _list[XFCE_RESOURCE_DATA]; l != NULL; l = l->next)
+    {
+      path = g_build_filename ((const gchar *) l->data, "pixmaps", NULL);
+      _list[XFCE_RESOURCE_ICONS] = g_slist_append (_list[XFCE_RESOURCE_ICONS], path);
+    }
 
   /*
    * Themes dirs
